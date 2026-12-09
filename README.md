@@ -46,4 +46,28 @@ python manage.py runserver
 
 Відсутні/неоднозначні числові дані пропускаються, не перетворюються на нулі. Щільність — оцінка для сфери. BBY від'ємний, ABY додатний. Гравітаційний калькулятор використовує 9,80665 м/с² як земний стандарт. Підрахунки стосуються лише записів SWAPI. Режим Чубакки — посилання на upstream формат wookiee, доступність залежить від SWAPI. Журнал спостережень не має вигаданих чисел; ручні записи та demo розділені статусом. Дані завантажуються командою імпорту, база SQLite не комітиться. Без мережі сайт працює з уже імпортованою базою; Chart.js і шрифт необов'язкові.
 
-Джерело: https://swapi.dev/documentation. Неофіційний фанатський навчальний проєкт. Не призначений для production без налаштування секретного ключа, DEBUG, HTTPS і дозволених хостів.
+Джерело: https://swapi.dev/documentation. Неофіційний фанатський навчальний проєкт. Для публічного розгортання використовуйте налаштування Vercel нижче.
+
+## Деплой на Vercel (Django + PostgreSQL)
+
+Vercel підтримує Django нативно: визначає manage.py та WSGI_APPLICATION, запускає Python Function і збирає статику на CDN. Gunicorn, Docker, Render build.sh та перенаправлення на api/index.py не потрібні.
+
+### Перший деплой
+
+1. Відкрийте https://vercel.com/new та імпортуйте `sunmeat/swapi_vercel`. Framework Preset: Django (автовизначення), Root Directory: корінь, Production Branch: main.
+2. До першого успішного деплою підключіть PostgreSQL: Vercel Marketplace / Storage → Neon → створити БД → підключити до цього проєкту. Оберіть безкоштовний план, якщо доступний. Якщо інтерфейс вимагає спочатку створити проєкт і перший деплой падає, підключіть БД та змінні в його Settings і повторіть Deploy.
+3. Перевірте змінні середовища Production: DATABASE_URL (pooled) та DATABASE_URL_UNPOOLED (direct) мають бути заповнені інтеграцією Neon. Не використовуйте Internal Database URL з Render.
+4. У Settings → Environment Variables додайте DJANGO_SECRET_KEY (випадковий надійний ключ) та DJANGO_DEBUG=False. Вкажіть Production. Системні VERCEL_URL і VERCEL_PROJECT_PRODUCTION_URL дозволяються автоматично. Не вимикайте автоматичне надання системних змінних.
+5. Build Command вже визначений у vercel.json: python scripts/prepare_vercel.py. Install Command та Output Directory залиште за замовчуванням. Start Command відсутня.
+6. За бажанням додайте DJANGO_SUPERUSER_USERNAME, DJANGO_SUPERUSER_EMAIL і DJANGO_SUPERUSER_PASSWORD (сильний пароль) тільки для Production. Після створення адміністратора видаліть змінну пароля та повторно розгорніть проєкт.
+7. Натисніть Deploy, перевірте build logs і сторінки /, /api/, /api/characters/, /admin/ та /healthz/.
+
+Vercel використовує Python 3.12 з .python-version. Скрипт підготовки виконує міграції, початковий імпорт шести каталогів SWAPI та опційне створення адміністратора. Статика збирається нативним Django builder Vercel. Імпорт не повторюється, якщо всі каталоги вже заповнені. Якщо SWAPI недоступний під час першого імпорту, збірка завершиться помилкою; повторіть деплой після відновлення SWAPI. Для ручного оновлення запустіть python manage.py import_swapi з доступом до потрібної БД.
+
+### Preview та власні домени
+
+За замовчуванням Preview не запускає міграції та імпорт, щоб не змінювати production БД. Для Preview використовуйте тільки окрему гілку Neon і окремі змінні (включно з ключем). Після перевірки, що URL належать ізольованій БД, задайте SWAPI_SETUP_PREVIEW_DB=1 лише для Preview. Не підключайте production URL до Preview.
+
+Для власного домену задайте DJANGO_ALLOWED_HOSTS (імена через кому) і DJANGO_CSRF_TRUSTED_ORIGINS (HTTPS origins через кому). Локальний PyCharm із SQLite продовжує працювати без хмарних змінних; .env.example можна скопіювати в .env для локальної розробки. Не комітьте реальні секрети.
+
+Документація: https://vercel.com/changelog/zero-configuration-django-support та https://vercel.com/templates/python/django-notes.

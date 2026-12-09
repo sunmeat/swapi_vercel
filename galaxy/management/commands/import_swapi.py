@@ -41,13 +41,22 @@ def link_ids(urls):
 class Command(BaseCommand):
     help = "Імпортувати всі шість каталогів SWAPI (з пагінацією та зв'язками)"
 
+    def add_arguments(self, parser):
+        parser.add_argument("--if-empty", action="store_true",
+                            help="Пропустити імпорт, якщо всі каталоги вже містять дані")
+
     def handle(self, *args, **options):
+        if options["if_empty"] and all(model.objects.exists() for model, _ in CATALOGS):
+            self.stdout.write("SWAPI catalogs already populated; skipping import.")
+            return
         try:
             with requests.Session() as session:
                 session.mount("https://", HTTPAdapter(max_retries=Retry(
                     total=2, backoff_factor=0.5, status_forcelist=[429, 500, 502, 503, 504],
                     allowed_methods=["GET"])))
                 data = {model: fetch_all(session, endpoint) for model, endpoint in CATALOGS}
+            if any(not rows for rows in data.values()):
+                raise ValueError("SWAPI returned an empty catalog")
             with transaction.atomic():
                 for model, records in data.items():
                     field_names = [f.name for f in model._meta.fields

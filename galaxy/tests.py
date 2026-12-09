@@ -3,7 +3,7 @@ from django.test import TestCase
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from .analytics import analytics, number, gravity, birth
-from .models import Character, Planet, Film, Starship, Species
+from .models import Character, Planet, Film, Starship, Species, Vehicle
 
 class AnalyticsTests(TestCase):
     def setUp(self):
@@ -31,6 +31,19 @@ class AnalyticsTests(TestCase):
         for url in ["/","/api/","/api/characters/","/api/planets/","/api/films/","/api/starships/","/api/vehicles/","/api/species/","/api/analytics/","/api/analytics/height/","/api/analytics/gravity/","/api/observations/","/api/stats/"]:
             self.assertEqual(self.client.get(url,HTTP_HOST="localhost").status_code,200,url)
         self.assertEqual(self.client.get("/api/analytics/nope/",HTTP_HOST="localhost").status_code,404)
+    def test_healthcheck(self):
+        response = self.client.get("/healthz/", HTTP_HOST="localhost")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"status": "ok"})
+
+    @patch("galaxy.management.commands.import_swapi.fetch_all")
+    def test_import_if_empty_skips_populated_catalogs(self, mocked):
+        Film.objects.create(swapi_id=1, title="Film", source_url="https://swapi.dev/api/films/1/")
+        Vehicle.objects.create(swapi_id=1, name="Vehicle", source_url="https://swapi.dev/api/vehicles/1/")
+        Species.objects.create(swapi_id=1, name="Species", source_url="https://swapi.dev/api/species/1/")
+        call_command("import_swapi", "--if-empty")
+        mocked.assert_not_called()
+
     @patch("galaxy.management.commands.import_swapi.fetch_all", side_effect=ValueError("offline"))
     def test_failed_import_keeps_data(self, mocked):
         with self.assertRaises(CommandError):

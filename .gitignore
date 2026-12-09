@@ -5,3 +5,7 @@ __pycache__/
 *.sqlite3
 .idea/
 .env
+staticfiles/
+.env.*
+!.env.example
+.vercel/
